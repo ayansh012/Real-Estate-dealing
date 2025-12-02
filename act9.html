@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Simple Realty — Listings</title>
+
+  <!-- Minimal CSS — structure only -->
+  <style>
+    body{font-family:system-ui,Segoe UI,Roboto,Arial;margin:16px}
+    header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap}
+    main{display:flex;gap:18px;flex-wrap:wrap;margin-top:12px}
+    .listings{flex:1;min-width:280px}
+    .sidebar{max-width:360px}
+    .card{border:1px solid #ddd;padding:10px;margin-bottom:10px}
+    .gallery{display:flex;gap:8px;flex-wrap:wrap}
+    .thumb{width:120px;height:80px;border:1px solid #ccc;display:flex;align-items:center;justify-content:center}
+    label{display:block;margin-top:8px}
+    input,select,textarea,button{width:100%;padding:6px;margin-top:6px}
+    small{color:#555}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Simple Realty</h1>
+    <nav><a href="#search">Search</a> <a href="#inquire">Inquire</a></nav>
+  </header>
+
+  <p>Browse properties, filter results, and send an inquiry (demo — stored locally).</p>
+
+  <main>
+    <!-- LISTINGS AREA -->
+    <section class="listings">
+      <h2 id="search">Property Listings</h2>
+
+      <!-- Filters -->
+      <div class="card">
+        <h3>Filters</h3>
+        <label>Keyword<input id="q" placeholder="location, features..."></label>
+        <label>Type
+          <select id="type">
+            <option value="">Any</option>
+            <option>Apartment</option>
+            <option>House</option>
+            <option>Studio</option>
+          </select>
+        </label>
+        <label>Min Price (₹)<input id="min" type="number" min="0" placeholder="0"></label>
+        <label>Max Price (₹)<input id="max" type="number" min="0" placeholder="5000000"></label>
+        <button id="apply">Apply Filters</button>
+        <button id="clear">Clear</button>
+      </div>
+
+      <!-- Results -->
+      <div id="results"></div>
+    </section>
+
+    <!-- SIDEBAR: Inquiry form + recent inquiries -->
+    <aside class="sidebar">
+      <div class="card" id="inquire">
+        <h3>Inquiry Form</h3>
+        <form id="inquiry-form">
+          <label>Full Name<input name="name" type="text" placeholder="Your name" required></label>
+          <label>Email<input name="email" type="email" placeholder="you@example.com" required></label>
+          <label>Phone<input name="phone" type="tel" placeholder="Contact number" required></label>
+          <label>Property ID<input name="propertyId" id="propertyId" placeholder="Leave blank or click Inquire"></label>
+          <label>Message<textarea name="message" rows="3" placeholder="Your message" required></textarea></label>
+          <button type="submit">Send Inquiry</button>
+          <button type="reset">Reset</button>
+        </form>
+        <div id="inquiry-result" style="margin-top:8px"></div>
+      </div>
+
+      <div class="card">
+        <h3>Recent Inquiries (demo)</h3>
+        <div id="recent"></div>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    // Sample properties
+    const PROPS = [
+      {id:'P101', title:'Sunny 2BHK Apartment', type:'Apartment', city:'Mumbai', price:7500000, desc:'2 bed, 2 bath, near metro', imgs:['A','B']},
+      {id:'P102', title:'Cozy Studio', type:'Studio', city:'Bengaluru', price:3500000, desc:'Studio near tech park', imgs:['S']},
+      {id:'P103', title:'Family House', type:'House', city:'Pune', price:12500000, desc:'4 bed, garden, parking', imgs:['H1','H2']},
+      {id:'P104', title:'Modern 1BHK', type:'Apartment', city:'Chennai', price:4200000, desc:'Good for singles/couples', imgs:['M']}
+    ];
+
+    const RESULTS = document.getElementById('results');
+    const RECENT_KEY = 'simple_realty_inquiries_v1';
+
+    // render properties with optional filters
+    function render(props=PROPS){
+      RESULTS.innerHTML = props.map(p=>`
+        <article class="card">
+          <h3>${escape(p.title)} <small>(${p.id})</small></h3>
+          <small>${p.type} • ${p.city} • ₹${numberWithCommas(p.price)}</small>
+          <p>${escape(p.desc)}</p>
+          <div class="gallery">${p.imgs.map(i=>`<div class="thumb">${escape(i)}</div>`).join('')}</div>
+          <div style="margin-top:8px">
+            <button class="inquire-btn" data-id="${p.id}">Inquire</button>
+            <button class="contact-btn" data-id="${p.id}">Contact Agent</button>
+          </div>
+        </article>
+      `).join('') || '<p>No properties found.</p>';
+
+      // attach buttons
+      document.querySelectorAll('.inquire-btn').forEach(b=>b.onclick = e=>{
+        const id = b.dataset.id;
+        document.getElementById('propertyId').value = id;
+        location.hash = '#inquire';
+      });
+      document.querySelectorAll('.contact-btn').forEach(b=>b.onclick = ()=> alert('Agent contact demo — feature to implement on server.'));
+    }
+
+    // helpers
+    function escape(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+    function numberWithCommas(x){ return String(x).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
+
+    // filtering
+    document.getElementById('apply').addEventListener('click', ()=>{
+      const q = document.getElementById('q').value.trim().toLowerCase();
+      const type = document.getElementById('type').value;
+      const min = Number(document.getElementById('min').value || 0);
+      const maxRaw = document.getElementById('max').value;
+      const max = maxRaw ? Number(maxRaw) : Infinity;
+
+      const filtered = PROPS.filter(p=>{
+        if(type && p.type !== type) return false;
+        if(p.price < min || p.price > max) return false;
+        if(q){
+          const hay = (p.title+' '+p.city+' '+p.desc).toLowerCase();
+          if(!hay.includes(q)) return false;
+        }
+        return true;
+      });
+      render(filtered);
+    });
+
+    document.getElementById('clear').addEventListener('click', ()=>{
+      document.getElementById('q').value = '';
+      document.getElementById('type').value = '';
+      document.getElementById('min').value = '';
+      document.getElementById('max').value = '';
+      render();
+    });
+
+    // inquiry form handling (local demo)
+    const form = document.getElementById('inquiry-form');
+    form.addEventListener('submit', e=>{
+      e.preventDefault();
+      const data = {
+        name: form.name.value.trim(),
+        email: form.email.value.trim(),
+        phone: form.phone.value.trim(),
+        propertyId: form.propertyId.value.trim() || null,
+        message: form.message.value.trim(),
+        date: new Date().toISOString()
+      };
+      if(!data.name || !data.email || !data.phone || !data.message){
+        alert('Please fill required fields.');
+        return;
+      }
+      const arr = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
+      arr.push(data);
+      localStorage.setItem(RECENT_KEY, JSON.stringify(arr));
+      document.getElementById('inquiry-result').innerHTML = '<strong>Inquiry sent (demo).</strong>';
+      form.reset();
+      renderRecent();
+    });
+
+    // show recent inquiries
+    function renderRecent(){
+      const arr = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]').slice(-6).reverse();
+      const el = document.getElementById('recent');
+      el.innerHTML = arr.length ? arr.map(a=>`<div style="margin-bottom:8px"><strong>${escape(a.name)}</strong><br>${escape(a.propertyId||'Any property')} • ${new Date(a.date).toLocaleString()}<br><small>${escape(a.email)}</small></div>`).join('<hr>') : '<em>No inquiries yet.</em>';
+    }
+
+    // init
+    render();
+    renderRecent();
+  </script>
+</body>
+</html>
